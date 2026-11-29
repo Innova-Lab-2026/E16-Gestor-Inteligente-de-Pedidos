@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import CondicionBadge from "@/features/clientes/CondicionBadge";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   actualizarDetallesPedidoAction,
   cambiarCobroPedidoAction,
@@ -47,6 +48,7 @@ const SIGUIENTE_ESTADO: Partial<
 export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editandoDetalles, setEditandoDetalles] = useState(false);
   const [modalidad, setModalidad] = useState<ModalidadEntrega | null>(
@@ -412,7 +414,7 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
           <button
             type="button"
             disabled={loading}
-            onClick={() => handleCambiarEstado("CANCELADO")}
+            onClick={() => setConfirmarCancelar(true)}
             className="h-11 w-full rounded-full border-2 border-red-600 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
           >
             {pedido.estado === "RECIBIDO"
@@ -421,6 +423,25 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
           </button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmarCancelar}
+        tone="danger"
+        title="¿Cancelar este pedido?"
+        description={
+          pedido.estado === "RECIBIDO"
+            ? "El pedido pasa a Cancelado. Esta acción no se puede deshacer."
+            : "El pedido pasa a Cancelado y el stock reservado vuelve al inventario. Esta acción no se puede deshacer."
+        }
+        confirmLabel="Sí, cancelar pedido"
+        cancelLabel="No, volver"
+        loading={loading}
+        onConfirm={async () => {
+          await handleCambiarEstado("CANCELADO");
+          setConfirmarCancelar(false);
+        }}
+        onCancel={() => setConfirmarCancelar(false)}
+      />
     </div>
   );
 }

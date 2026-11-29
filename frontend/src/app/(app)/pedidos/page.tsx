@@ -6,13 +6,21 @@ import type {
   EstadoPedido,
 } from "@/features/pedidos/types";
 
-type TabPedidos = "vigentes" | "cancelados" | "entregados";
+type TabPedidos = "vigentes" | "cancelados" | "entregados" | "todos";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const ESTADOS_POR_TAB: Record<TabPedidos, EstadoPedido[]> = {
   vigentes: ["RECIBIDO", "EN_PREPARACION", "LISTO", "EN_VIAJE"],
   cancelados: ["CANCELADO"],
   entregados: ["ENTREGADO"],
+  todos: [
+    "RECIBIDO",
+    "EN_PREPARACION",
+    "LISTO",
+    "EN_VIAJE",
+    "ENTREGADO",
+    "CANCELADO",
+  ],
 };
 
 const ESTADOS_OPERATIVOS: EstadoOperativoPedido[] = [
@@ -39,7 +47,9 @@ export default async function PedidosPage({
   const params = await searchParams;
   const rawTab = firstParam(params.tab);
   const tab: TabPedidos =
-    rawTab === "cancelados" || rawTab === "entregados" ? rawTab : "vigentes";
+    rawTab === "cancelados" || rawTab === "entregados" || rawTab === "todos"
+      ? rawTab
+      : "vigentes";
   const rawEstado = firstParam(params.estado);
   const estado: EstadoOperativoPedido | "" =
     tab === "vigentes" && isEstadoOperativo(rawEstado) ? rawEstado : "";

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   agregarVarianteAction,
   ajustarStockAction,
@@ -13,6 +14,7 @@ import type { Producto, TipoMovimientoStock, Variante } from "../types";
 export default function ProductoDetalle({ producto }: { producto: Producto }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [confirmarAjuste, setConfirmarAjuste] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
 
@@ -86,6 +88,18 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
       );
       return;
     }
+
+    if (tipoMovimiento !== "REPOSICION") {
+      setConfirmarAjuste(true);
+      return;
+    }
+
+    await ejecutarAjuste();
+  }
+
+  async function ejecutarAjuste() {
+    const motivo = motivoMov.trim();
+    const cant = Number(cantidadMov);
 
     setLoading(true);
     const res = await ajustarStockAction({
@@ -468,6 +482,29 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
           Registrar movimiento
         </button>
       </form>
+
+      <ConfirmDialog
+        open={confirmarAjuste}
+        tone="primary"
+        title="¿Confirmar ajuste de stock?"
+        description={`${
+          tipoMovimiento === "PERDIDA"
+            ? "Pérdida: resta"
+            : tipoMovimiento === "CORRECCION_MANUAL"
+              ? "Corrección manual: suma"
+              : tipoMovimiento === "PRODUCCION"
+                ? "Producción: suma"
+                : "Movimiento:"
+        } ${cantidadMov} unidad(es). Motivo: ${motivoMov.trim() || "sin motivo"}.`}
+        confirmLabel="Sí, registrar ajuste"
+        cancelLabel="Volver"
+        loading={loading}
+        onConfirm={async () => {
+          setConfirmarAjuste(false);
+          await ejecutarAjuste();
+        }}
+        onCancel={() => setConfirmarAjuste(false)}
+      />
     </div>
   );
 }

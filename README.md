@@ -42,7 +42,7 @@ Un panel operativo que centraliza pedidos (manuales y provenientes de WhatsApp),
 - Dashboard operativo: ventas, pedidos por estado, cobros pendientes, bajo stock y más vendidos.
 - Búsqueda y filtros por cliente, fecha, estado o cobro.
 - Validaciones y trazabilidad de movimientos críticos.
-- Interfaz mobile-first, pensada para operar desde el celular.
+- Interfaz mobile-first con adaptación a escritorio: en celular ocupa todo el ancho y en pantallas grandes se ensancha (hasta 720 px). Login y registro tienen vista de dos columnas en escritorio.
 
 ## Flujo general
 

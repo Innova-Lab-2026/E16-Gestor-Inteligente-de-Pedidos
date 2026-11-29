@@ -12,7 +12,7 @@ import type {
   Pedido,
 } from "../types";
 
-type TabPedidos = "vigentes" | "cancelados" | "entregados";
+type TabPedidos = "vigentes" | "cancelados" | "entregados" | "todos";
 
 type FiltrosPedidos = {
   tab: TabPedidos;
@@ -219,12 +219,13 @@ export default function PedidosList({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 border-b border-[#e2e8f0] text-xs">
+      <div className="grid grid-cols-4 border-b border-[#e2e8f0] text-xs">
         {(
           [
             { key: "vigentes", label: "Vigentes" },
-            { key: "cancelados", label: "Cancelados" },
             { key: "entregados", label: "Entregados" },
+            { key: "cancelados", label: "Cancelados" },
+            { key: "todos", label: "Todos" },
           ] as const
         ).map((item) => (
           <button
@@ -418,7 +419,9 @@ export default function PedidosList({
                   ? "No tenés pedidos vigentes"
                   : filtros.tab === "cancelados"
                     ? "No tenés pedidos cancelados"
-                    : "No tenés pedidos entregados"}
+                    : filtros.tab === "todos"
+                      ? "Todavía no tenés pedidos"
+                      : "No tenés pedidos entregados"}
             </h2>
             <p className="mt-2 max-w-xs text-sm text-[#586574]">
               {tieneFiltros
