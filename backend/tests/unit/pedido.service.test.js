@@ -127,6 +127,7 @@ describe("PedidoService - creacion manual", () => {
       emprendimientoId: EMP,
       id: pedido.id,
       dto: {
+        cliente_id: "cliente-existente",
         modalidad_entrega: "ENVIO",
         direccion_entrega: "Av. Siempre Viva 123",
         hora_prevista_entrega: "18:30:00",
@@ -137,6 +138,7 @@ describe("PedidoService - creacion manual", () => {
     assert.equal(actualizado.direccion_entrega, "Av. Siempre Viva 123");
     assert.equal(actualizado.hora_prevista_entrega, "18:30:00");
     assert.deepEqual(actualizado.medios_pago, ["Mercado Pago"]);
+    assert.equal(actualizado.cliente_id, "cliente-existente");
     assert.equal(pedidoDao.pedidos[0].modalidad_entrega, "ENVIO");
   });
 

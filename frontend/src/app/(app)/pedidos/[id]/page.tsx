@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getClientes } from "@/features/clientes/api";
 import { getPedidoById } from "@/features/pedidos/api";
 import PedidoDetalle from "@/features/pedidos/components/PedidoDetalle";
 
@@ -9,7 +10,11 @@ export default async function PedidoDetallePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { data, ok } = await getPedidoById(id);
+  const [pedidoResult, clientesResult] = await Promise.all([
+    getPedidoById(id),
+    getClientes(),
+  ]);
+  const { data, ok } = pedidoResult;
 
   if (!ok || !data) notFound();
 
@@ -33,7 +38,11 @@ export default async function PedidoDetallePage({
         </div>
       </div>
 
-      <PedidoDetalle pedido={data} />
+      <PedidoDetalle
+        pedido={data}
+        clientes={clientesResult.data ?? []}
+        clientesError={clientesResult.ok ? undefined : clientesResult.error}
+      />
     </section>
   );
 }

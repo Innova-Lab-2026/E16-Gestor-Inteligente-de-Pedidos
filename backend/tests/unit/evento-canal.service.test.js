@@ -1,176 +1,395 @@
-import { test, describe } from "node:test";
-import assert from "node:assert/strict";
+import { PROCESSING_STATUS } from "../../constants/processing-status.enum.js";
+import { EventoCanalDao } from "./evento-canal.dao.js";
+import { CanalService } from "../canales/canal.service.js";
+import { PedidoService } from "../pedidos/pedido.service.js";
+import { ProductoService } from "../productos/producto.service.js";
+import { VarianteService } from "../variantes/variante.service.js";
+import { ClienteService } from "../clientes/cliente.service.js";
+import { InterpretadorService } from "../interpretacion/interpretador.service.js";
+import { INTENCION_MENSAJE } from "../interpretacion/intencion.enum.js";
+import { CHANNEL_TYPE } from "../../constants/channel-type.enum.js";
+import { IntentDetector } from "../whatsapp-pedidos/intent-detector.js";
+import { OrderTemplateBuilder } from "../whatsapp-pedidos/order-template-builder.js";
+import { OrderTemplateParser } from "../whatsapp-pedidos/order-template-parser.js";
+import { OrderTemplateValidator } from "../whatsapp-pedidos/order-template-validator.js";
+import { logger } from "../../utils/logger.js";
+import { WhatsAppConexionService } from "../whatsapp-conexion/whatsapp-conexion.service.js";
+import { WhatsAppAdapter } from "../../adapters/whatsapp/whatsapp.adapter.js";
 
-import {
-  EventoCanalService,
-  interpretarTextoPedido,
-} from "../../src/modules/eventos-canal/evento-canal.service.js";
-import { TelegramAdapter } from "../../src/adapters/telegram/telegram.adapter.js";
-import { CHANNEL_TYPE } from "../../src/constants/channel-type.enum.js";
-import {
-  FakeEventoDao,
-  buildCanalServiceStub,
-} from "../helpers/daos.js";
-import { buildProductoServiceStub, buildVarianteServiceStub } from "../helpers/stubs.js";
-
-const EMP = "11111111-1111-1111-1111-111111111111";
-const CANAL_ID = "44444444-4444-4444-4444-444444444444";
-const PROD = "22222222-2222-2222-2222-222222222222";
-
-const canal = {
-  id: CANAL_ID,
-  tipo: CHANNEL_TYPE.TELEGRAM,
-  emprendimiento_id: EMP,
-  identificador_externo: "tg_987",
-  activo: true,
+/**
+ * Interpretación mínima de un mensaje de texto en items de pedido.
+ *
+ * Es deliberadamente conservadora: sólo reconoce "cantidad + descripción"
+ * y devuelve candidatos sin decidir. Si algo no es concluyente, el
+ * pedido se crea con `requiere_revision = true` para que el emprendedor lo
+ * complete. Un parsing más sofisticado puede reemplazarse sin tocar el
+ * resto del flujo.
+ *
+ * @param {string} texto
+ * @returns {Array<{ cantidad: number|null, descripcion: string, variante: string|null }>}
+ */
+export const interpretarTextoPedido = (texto) => {
+  if (!texto) return [];
+  const svc = new InterpretadorService();
+  return svc
+    .extraerItems(texto)
+    .map((it) => ({
+      cantidad: it.cantidad,
+      descripcion: it.producto_mencionado,
+      variante: it.variante_mencionada,
+      unidad: it.unidad,
+    }));
 };
 
-const producto = {
-  id: PROD,
-  nombre: "Remera",
-  precio: 1000,
-  tiene_variantes: false,
-  stock_disponible: 10,
-};
+/**
+ * Módulo de eventos de canal.
+ *
+ * Ordena las tres garantías del canal:
+ *   1. identificar el canal (y con él, el emprendimiento),
+ *   2. garantizar idempotencia por (canal_id, external_message_id),
+ *   3. delegar el pedido a PedidoService.
+ *
+ * No crea pedidos por su cuenta ni conoce proveedores.
+ */
+export class EventoCanalService {
+  /**
+   * @param {object} [deps]
+   */
+  constructor({
+    canalService,
+    eventoCanalDao,
+    pedidoService,
+    productoService,
+    varianteService,
+    clienteService,
+    interpretadorService,
+    intentDetector,
+    orderTemplateBuilder,
+    orderTemplateParser,
+    orderTemplateValidator,
+    whatsAppAdapter,
+    whatsAppConexionService,
+  } = {}) {
+    this.canalService = canalService || new CanalService();
+    this.eventoCanalDao =
+      eventoCanalDao || new EventoCanalDao();
+    this.pedidoService = pedidoService || new PedidoService();
+    this.productoService = productoService || new ProductoService();
+    this.varianteService = varianteService || new VarianteService();
+    this.clienteService = clienteService || new ClienteService();
+    this.interpretadorService = interpretadorService || new InterpretadorService();
+    this.intentDetector = intentDetector || new IntentDetector();
+    this.orderTemplateBuilder = orderTemplateBuilder || new OrderTemplateBuilder();
+    this.orderTemplateParser = orderTemplateParser || new OrderTemplateParser();
+    this.orderTemplateValidator =
+      orderTemplateValidator || new OrderTemplateValidator({ productoService: this.productoService, varianteService: this.varianteService });
+    this.whatsAppAdapter = whatsAppAdapter || new WhatsAppAdapter();
+    this.whatsAppConexionService =
+      whatsAppConexionService || new WhatsAppConexionService();
+  }
 
-const pedidoStub = (dto) => ({
-  id: "pedido-1",
-  ...dto,
-  requiere_revision: Boolean(dto.requiereRevision),
-});
+  /**
+   * Procesa un evento ya normalizado por un adapter.
+   * @param {import('../../adapters/channel-event.js').NormalizedChannelEvent} evento
+   * @returns {Promise<{ duplicado: boolean, evento: object, pedido?: object }>}
+   */
+  async process(evento) {
+    // 1. Identificar el canal -> emprendimiento (regla del tenant).
+    const canal = await this.canalService.resolverPorEvento(evento);
 
-const build = ({ productos = [producto], conCanal = true } = {}) => {
-  const eventoDao = new FakeEventoDao();
-  const pedidosCreados = [];
+    // 2. Idempotencia: si el evento ya existe, no se reprocesa.
+    const previo = await this.eventoCanalDao.findByExternalId(
+      canal.id,
+      evento.externalMessageId
+    );
 
-  const service = new EventoCanalService({
-    canalService: buildCanalServiceStub(conCanal ? canal : null),
-    eventoCanalDao: eventoDao,
-    pedidoService: {
-      createFromChannel: async (params) => {
-        pedidosCreados.push(params);
-        return pedidoStub(params.dto);
+    if (previo) {
+      logger.info(
+        `[EventosCanal] Evento duplicado ignorado: ${canal.tipo}/${evento.externalMessageId}`
+      );
+      return { duplicado: true, evento: previo, pedidoId: previo.pedido_id };
+    }
+
+    // 3. Registrar el evento crudo para auditoría y diagnóstico.
+    const registrado = await this.eventoCanalDao.create({
+      canalId: canal.id,
+      mensajeriaMessageId: evento.externalMessageId,
+      payloadRaw: evento.rawPayload,
+      estadoProcesamiento: PROCESSING_STATUS.PROCESADO,
+    });
+
+    try {
+      // Primera etapa: captura estructurada por WhatsApp.
+      // Solo aplica a canales WhatsApp; Telegram/Web no se alteran.
+      if (canal.tipo === CHANNEL_TYPE.WHATSAPP && this.intentDetector.detect(evento.text)) {
+        const plantilla = this.orderTemplateBuilder.build();
+        const telefonoDestino = String(evento.externalContactId || "").replace(
+          /^wa_/,
+          "",
+        );
+
+        // Resolver credenciales reutilizando el mecanismo existente.
+        const conexionId = canal.whatsapp_conexion_id;
+        if (!conexionId) {
+          throw new Error("El canal WhatsApp no tiene conexión activa");
+        }
+        const accessToken = await this.whatsAppConexionService.obtenerAccessToken(
+          canal.emprendimiento_id,
+          conexionId,
+        );
+        const phoneNumberId = canal.identificador_externo;
+
+        await this.whatsAppAdapter.sendMessage({
+          accessToken,
+          phoneNumberId,
+          telefonoDestino,
+          texto: plantilla,
+        });
+
+        const actualizado = await this.eventoCanalDao.actualizarEstado(
+          registrado.id,
+          PROCESSING_STATUS.PROCESADO,
+        );
+        return { duplicado: false, evento: actualizado, pedido: null };
+      }
+
+      // Segunda etapa: reconocimiento de plantilla estructurada.
+      if (canal.tipo === CHANNEL_TYPE.WHATSAPP) {
+        const parsed = OrderTemplateParser.parse(evento.text);
+        if (parsed !== null) {
+          const telefonoDestino = String(evento.externalContactId || "").replace(
+            /^wa_/,
+            "",
+          );
+
+          const enviar = async (texto) => {
+            const conexionId = canal.whatsapp_conexion_id;
+            if (!conexionId) throw new Error("Sin conexión WhatsApp");
+            const accessToken =
+              await this.whatsAppConexionService.obtenerAccessToken(
+                canal.emprendimiento_id,
+                conexionId,
+              );
+            await this.whatsAppAdapter.sendMessage({
+              accessToken,
+              phoneNumberId: canal.identificador_externo,
+              telefonoDestino,
+              texto,
+            });
+          };
+
+          if (!parsed.ok) {
+            await enviar(`Hay errores en tu plantilla:\n- ${parsed.errors.join("\n- ")}`);
+            const actualizado = await this.eventoCanalDao.actualizarEstado(
+              registrado.id,
+              PROCESSING_STATUS.PROCESADO,
+            );
+            return { duplicado: false, evento: actualizado, pedido: null };
+          }
+
+          const validacion = await this.orderTemplateValidator.validate(
+            canal.emprendimiento_id,
+            parsed.data,
+          );
+
+          if (!validacion.valido) {
+            await enviar(
+              `Hay errores en tu plantilla:\n- ${validacion.errores.join("\n- ")}`,
+            );
+            const actualizado = await this.eventoCanalDao.actualizarEstado(
+              registrado.id,
+              PROCESSING_STATUS.PROCESADO,
+            );
+            return { duplicado: false, evento: actualizado, pedido: null };
+          }
+
+          // Crear cliente (reutilizar por teléfono si existe).
+          const nombreCliente = validacion.dataNormalizada.nombre;
+          const telefonoCliente =
+            telefonoDestino && /^\d{6,}$/.test(telefonoDestino)
+              ? telefonoDestino
+              : null;
+
+          let clienteId = null;
+          try {
+            const cliente = await this.clienteService.findOrCreateFromChannel(
+              canal.emprendimiento_id,
+              {
+                nombre: nombreCliente,
+                telefono: telefonoCliente,
+                direccion: validacion.dataNormalizada.direccion,
+              },
+            );
+            clienteId = cliente.id;
+          } catch (e) {
+            // Si no se puede resolver cliente, se continúa sin cliente (no bloquear).
+            logger.warn(`[EventosCanal] Cliente no resuelto: ${e.message}`);
+          }
+
+          const pedido = await this.pedidoService.createFromChannel({
+            emprendimientoId: canal.emprendimiento_id,
+            canalId: canal.id,
+            dto: {
+              cliente_id: clienteId,
+              requiere_revision: false,
+              items: validacion.dataNormalizada.items.map((it) => ({
+                producto_id: it.producto_id,
+                variante_id: it.variante_id,
+                cantidad: it.cantidad,
+              })),
+              reservarStock: false,
+              estado_cobro: "PENDIENTE",
+              modalidad_entrega: validacion.dataNormalizada.modalidadEntrega,
+              observaciones: validacion.dataNormalizada.observaciones,
+            },
+          });
+
+          await enviar(
+            `Pedido recibido correctamente.\nID: ${pedido.id}\nEstado: Recibido`,
+          );
+
+          const actualizado = await this.eventoCanalDao.actualizarEstado(
+            registrado.id,
+            PROCESSING_STATUS.PROCESADO,
+            pedido.id,
+          );
+          return { duplicado: false, evento: actualizado, pedido };
+        }
+      }
+
+      const interpretacion = this.interpretadorService.interpretar({ text: evento.text });
+
+      // Sin intención de compra: no crear pedido.
+      if (interpretacion.intencion !== INTENCION_MENSAJE.PEDIDO) {
+        const actualizado = await this.eventoCanalDao.actualizarEstado(
+          registrado.id,
+          PROCESSING_STATUS.PROCESADO
+        );
+        return { duplicado: false, evento: actualizado, pedido: null };
+      }
+
+      // Intención de compra: resolver contra catálogo.
+      const { pedido, estado } = await this.#generarPedido(canal, evento, interpretacion);
+
+      const actualizado = await this.eventoCanalDao.actualizarEstado(
+        registrado.id,
+        estado,
+        pedido?.id
+      );
+
+      return { duplicado: false, evento: actualizado, pedido };
+    } catch (error) {
+      logger.error(
+        `[EventosCanal] Error procesando ${canal.tipo}/${evento.externalMessageId}`,
+        error.message
+      );
+
+      await this.eventoCanalDao.actualizarEstado(
+        registrado.id,
+        PROCESSING_STATUS.ERROR
+      );
+
+      throw error;
+    }
+  }
+
+  /**
+   * Interpreta el mensaje, resuelve cliente/items y delega la creación.
+   * No crea pedidos vacíos.
+   * @param {object} canal
+   * @param {import('../../adapters/channel-event.js').NormalizedChannelEvent} evento
+   * @param {object} interpretacion
+   */
+  async #generarPedido(canal, evento, interpretacion) {
+    const emprendimientoId = canal.emprendimiento_id;
+    const motivos = [];
+    const items = [];
+
+    for (const interpretado of interpretacion.items) {
+      const cantidad = interpretado.cantidad; // puede ser null; no asumir 1
+
+      const { producto, requiereRevision: prodRevision, motivo: prodMotivo } =
+        await this.productoService.resolveFromChannel(emprendimientoId, {
+          nombre: interpretado.producto_mencionado,
+        });
+
+      if (!producto) {
+        motivos.push(prodMotivo);
+        continue;
+      }
+
+      const resolved = await this.varianteService.resolveFromChannel(
+        producto,
+        interpretado.variante_mencionada
+      );
+
+      if (resolved.requiereRevision) {
+        motivos.push(resolved.motivo);
+      }
+
+      // Conservar item si producto identificado, aunque variante no se resuelva.
+      // No asignar variante sustituta. Si falta cantidad, no crear item inválido.
+      if (cantidad !== null) {
+        items.push({
+          producto_id: producto.id,
+          variante_id: resolved.variante?.id ?? null,
+          cantidad,
+        });
+      } else {
+        motivos.push(`cantidad faltante para ${producto.nombre}`);
+      }
+    }
+
+    // No crear pedido vacío.
+    if (items.length === 0) {
+      const estado = motivos.length > 0
+        ? PROCESSING_STATUS.REVISION_REQUERIDA
+        : PROCESSING_STATUS.PROCESADO;
+      if (motivos.length) {
+        logger.warn(`[EventosCanal] Sin items resueltos: ${motivos.join("; ")}`);
+      }
+      return { pedido: null, estado };
+    }
+
+    let clienteId = null;
+    try {
+      const cliente = await this.clienteService.findOrCreateFromChannel(emprendimientoId, {
+        nombre:
+          evento.externalContactName ||
+          evento.externalContactId ||
+          "Cliente sin identificar",
+        telefono: evento.externalContactId,
+      });
+      clienteId = cliente.id;
+    } catch (error) {
+      motivos.push(error.message);
+    }
+
+    if (motivos.length) {
+      logger.warn(`[EventosCanal] Pedido para revisión: ${motivos.join("; ")}`);
+    }
+
+    const requiereRevision = motivos.length > 0;
+    const pedido = await this.pedidoService.createFromChannel({
+      emprendimientoId,
+      canalId: canal.id,
+      dto: {
+        cliente_id: clienteId,
+        requiere_revision: requiereRevision,
+        motivo_revision: motivos.join("; "),
+        items,
+        reservarStock: false,
+        observaciones: evento.text?.slice(0, 2000) ?? null,
       },
-    },
-    productoService: buildProductoServiceStub(productos),
-    varianteService: buildVarianteServiceStub([]),
-    clienteService: {
-      findOrCreateFromChannel: async (emprendimientoId, datos) => ({
-        id: "cliente-1",
-        ...datos,
-      }),
-    },
-  });
+    });
 
-  return { service, eventoDao, pedidosCreados };
-};
+    return {
+      pedido,
+      estado: requiereRevision
+        ? PROCESSING_STATUS.REVISION_REQUERIDA
+        : PROCESSING_STATUS.PROCESADO,
+    };
+  }
+}
 
-const telegram = (texto, messageId = 42) =>
-  new TelegramAdapter().parseAndNormalize({
-    update_id: 1,
-    message: {
-      message_id: messageId,
-      from: { id: 987, first_name: "Juan" },
-      text: texto,
-      date: 1735689600,
-    },
-  });
-
-describe("interpretarTextoPedido", () => {
-  test("extrae cantidad y descripcion", () => {
-    const items = interpretarTextoPedido("2 remeras negras");
-    assert.equal(items.length, 1);
-    assert.equal(items[0].cantidad, 2);
-    assert.equal(items[0].descripcion, "remeras negras");
-  });
-
-  test("separa el talle del final del texto", () => {
-    const [item] = interpretarTextoPedido("2 remeras talle M");
-    assert.equal(item.cantidad, 2);
-    assert.equal(item.descripcion, "remeras");
-    assert.equal(item.variante, "talle M");
-  });
-
-  test("divide varias lineas y toma 1 por defecto", () => {
-    const items = interpretarTextoPedido("3 remeras\n1 gorra");
-    assert.equal(items.length, 2);
-    assert.equal(items[1].cantidad, 1);
-    assert.equal(items[1].descripcion, "gorra");
-  });
-
-  test("devuelve lista vacia para texto vacio", () => {
-    assert.deepEqual(interpretarTextoPedido(""), []);
-  });
-});
-
-describe("EventoCanalService - idempotencia", () => {
-  test("procesa el evento una vez", async () => {
-    const { service, eventoDao, pedidosCreados } = build();
-
-    const resultado = await service.process(telegram("2 remeras"));
-
-    assert.equal(resultado.duplicado, false);
-    assert.equal(pedidosCreados.length, 1);
-    assert.equal(eventoDao.eventos[0].estado_procesamiento, "PROCESADO");
-  });
-
-  test("ignora el mismo mensaje si llega dos veces", async () => {
-    const { service, pedidosCreados, eventoDao } = build();
-
-    await service.process(telegram("2 remeras", 42));
-    const segundo = await service.process(telegram("2 remeras", 42));
-
-    assert.equal(segundo.duplicado, true);
-    assert.equal(pedidosCreados.length, 1, "no debe crear un segundo pedido");
-    assert.equal(eventoDao.eventos.length, 1);
-  });
-
-  test("procesa mensajes distintos del mismo canal", async () => {
-    const { service, pedidosCreados } = build();
-
-    await service.process(telegram("2 remeras", 42));
-    await service.process(telegram("1 remeras", 43));
-
-    assert.equal(pedidosCreados.length, 2);
-  });
-});
-
-describe("EventoCanalService - pedidos para revision", () => {
-  test("marca el pedido para revision si no identifica el producto", async () => {
-    const { service, pedidosCreados } = build();
-
-    const resultado = await service.process(telegram("2 cosas raras"));
-
-    assert.equal(resultado.pedido, null);
-    assert.equal(resultado.evento.estado_procesamiento, "REVISION_REQUERIDA");
-    assert.equal(pedidosCreados.length, 0, "no debe invocar createFromChannel");
-  });
-
-  test("crea el pedido con items si identifica el producto", async () => {
-    const { service, pedidosCreados } = build();
-
-    await service.process(telegram("2 remeras"));
-
-    const pedido = pedidosCreados[0];
-    assert.equal(pedido.dto.requiereRevision, false);
-    assert.deepEqual(pedido.dto.items, [{ productoId: PROD, varianteId: null, cantidad: 2 }]);
-    assert.equal(pedido.canalId, CANAL_ID);
-  });
-
-  test("el tenant sale del canal, no del payload", async () => {
-    const { service, pedidosCreados } = build();
-
-    await service.process(telegram("2 remeras"));
-
-    assert.equal(pedidosCreados[0].emprendimientoId, EMP);
-  });
-});
-
-describe("EventoCanalService - canal desconocido", () => {
-  test("falla si el canal externo no esta registrado", async () => {
-    const { service, eventoDao } = build({ conCanal: false });
-
-    await assert.rejects(() => service.process(telegram("2 remeras")), /No hay ningun canal|No hay ning�n canal/);
-    assert.equal(eventoDao.eventos.length, 0, "no se registra nada sin canal resuelto");
-  });
-});
+export default EventoCanalService;

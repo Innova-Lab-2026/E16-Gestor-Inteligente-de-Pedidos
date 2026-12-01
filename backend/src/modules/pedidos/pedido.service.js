@@ -190,6 +190,9 @@ export class PedidoService {
     await this.pedidoDao.findByIdOrFail(emprendimientoId, id, {
       conItems: false,
     });
+    if (dto.cliente_id) {
+      await this.clienteService.getById(emprendimientoId, dto.cliente_id);
+    }
     return this.pedidoDao.updateDetails(emprendimientoId, id, dto);
   }
 

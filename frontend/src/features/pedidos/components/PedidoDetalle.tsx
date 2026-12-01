@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import CondicionBadge from "@/features/clientes/CondicionBadge";
+import { crearClienteAction } from "@/features/clientes/actions";
+import type { Cliente } from "@/features/clientes/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   actualizarDetallesPedidoAction,
@@ -45,7 +47,15 @@ const SIGUIENTE_ESTADO: Partial<
   EN_VIAJE: { estado: "ENTREGADO", label: "Marcar como Entregado" },
 };
 
-export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
+export default function PedidoDetalle({
+  pedido,
+  clientes,
+  clientesError,
+}: {
+  pedido: PedidoDetallado;
+  clientes: Cliente[];
+  clientesError?: string;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
@@ -60,6 +70,15 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
     pedido.hora_prevista_entrega?.slice(0, 5) ?? "",
   );
   const [mediosPago, setMediosPago] = useState(pedido.medios_pago ?? []);
+  const [modoCliente, setModoCliente] = useState<"existente" | "nuevo">(
+    "existente",
+  );
+  const [clienteId, setClienteId] = useState(pedido.cliente_id ?? "");
+  const [clienteNombreNuevo, setClienteNombreNuevo] = useState("");
+  const [clienteTelefonoNuevo, setClienteTelefonoNuevo] = useState(
+    pedido.cliente_telefono ?? pedido.cliente?.telefono ?? "",
+  );
+  const [clienteDireccionNueva, setClienteDireccionNueva] = useState("");
   const nombreCliente = pedido.cliente
     ? [pedido.cliente.nombre, pedido.cliente.apellido]
         .filter(Boolean)
@@ -120,8 +139,38 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
   async function handleGuardarDetalles(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+
+    if (modoCliente === "nuevo" && !clienteNombreNuevo.trim()) {
+      setError("El nombre del cliente es obligatorio.");
+      return;
+    }
+
     setLoading(true);
+
+    let clienteIdActualizado: string | null = clienteId || null;
+    let clienteCreado = false;
+    if (modoCliente === "nuevo") {
+      const telefono = clienteTelefonoNuevo.replace(/\D/g, "");
+      const clienteRes = await crearClienteAction({
+        nombre: clienteNombreNuevo.trim(),
+        ...(telefono ? { telefono } : {}),
+        ...(clienteDireccionNueva.trim()
+          ? { direccion: clienteDireccionNueva.trim() }
+          : {}),
+      });
+      if (clienteRes.error || !clienteRes.data) {
+        setError(clienteRes.error ?? "No se pudo registrar el cliente.");
+        setLoading(false);
+        return;
+      }
+      clienteIdActualizado = clienteRes.data.id;
+      clienteCreado = true;
+      setClienteId(clienteIdActualizado);
+      setModoCliente("existente");
+    }
+
     const res = await actualizarDetallesPedidoAction(pedido.id, {
+      cliente_id: clienteIdActualizado,
       modalidad_entrega: modalidad,
       direccion_entrega:
         modalidad === "ENVIO" ? direccion.trim() || null : null,
@@ -132,8 +181,11 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
     setLoading(false);
     if (res.error) {
       setError(res.error);
+      if (clienteCreado) router.refresh();
       return;
     }
+    setClienteId(clienteIdActualizado ?? "");
+    setModoCliente("existente");
     setEditandoDetalles(false);
     router.refresh();
   }
@@ -243,7 +295,7 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
             onClick={() => setEditandoDetalles(true)}
             className="rounded-full border border-[#056184] px-3 py-1.5 text-xs font-bold text-[#056184] disabled:opacity-50"
           >
-            Editar entrega y pago
+            Editar información del pedido
           </button>
         )}
       </div>
@@ -254,8 +306,109 @@ export default function PedidoDetalle({ pedido }: { pedido: PedidoDetallado }) {
           className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white p-4"
         >
           <h2 className="text-sm font-bold text-[#102a39]">
-            Editar entrega y pago
+            Editar información del pedido
           </h2>
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-[#102a39]">Cliente</h3>
+              <div className="flex gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  aria-pressed={modoCliente === "existente"}
+                  onClick={() => setModoCliente("existente")}
+                  className={
+                    modoCliente === "existente"
+                      ? "text-[#7622ed] underline"
+                      : "text-[#586574]"
+                  }
+                >
+                  Elegir existente
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={modoCliente === "nuevo"}
+                  onClick={() => setModoCliente("nuevo")}
+                  className={
+                    modoCliente === "nuevo"
+                      ? "text-[#7622ed] underline"
+                      : "text-[#586574]"
+                  }
+                >
+                  + Crear nuevo
+                </button>
+              </div>
+            </div>
+            {modoCliente === "existente" ? (
+              <>
+                {clientesError && (
+                  <p className="text-xs font-medium text-red-600">
+                    {clientesError}
+                  </p>
+                )}
+                <select
+                  value={clienteId}
+                  onChange={(event) => setClienteId(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-[#cbd5e1] bg-white px-3 text-sm font-normal"
+                >
+                  <option value="">Sin cliente asignado</option>
+                  {clientes
+                    .slice()
+                    .sort((a, b) =>
+                      `${a.nombre} ${a.apellido ?? ""}`.localeCompare(
+                        `${b.nombre} ${b.apellido ?? ""}`,
+                        "es",
+                      ),
+                    )
+                    .map((cliente) => (
+                      <option key={cliente.id} value={cliente.id}>
+                        {[cliente.nombre, cliente.apellido]
+                          .filter(Boolean)
+                          .join(" ")}{" "}
+                        ({cliente.telefono ?? ""})
+                      </option>
+                    ))}
+                </select>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <label className="block space-y-1 text-xs font-semibold">
+                  Nombre
+                  <input
+                    required
+                    value={clienteNombreNuevo}
+                    onChange={(event) =>
+                      setClienteNombreNuevo(event.target.value)
+                    }
+                    maxLength={150}
+                    className="h-10 w-full rounded-xl border border-[#cbd5e1] px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold">
+                  Teléfono
+                  <input
+                    type="tel"
+                    value={clienteTelefonoNuevo}
+                    onChange={(event) =>
+                      setClienteTelefonoNuevo(event.target.value)
+                    }
+                    maxLength={50}
+                    className="h-10 w-full rounded-xl border border-[#cbd5e1] px-3 text-sm font-normal"
+                  />
+                </label>
+                <label className="block space-y-1 text-xs font-semibold">
+                  Dirección
+                  <input
+                    value={clienteDireccionNueva}
+                    onChange={(event) =>
+                      setClienteDireccionNueva(event.target.value)
+                    }
+                    maxLength={2000}
+                    className="h-10 w-full rounded-xl border border-[#cbd5e1] px-3 text-sm font-normal"
+                  />
+                </label>
+              </div>
+            )}
+          </section>
           <label className="block space-y-1 text-xs font-semibold">
             Modalidad de entrega
             <select

@@ -84,6 +84,7 @@ export type CreatePedidoManualInput = {
 };
 
 export type UpdatePedidoDetailsInput = {
+  cliente_id?: string | null;
   modalidad_entrega?: ModalidadEntrega | null;
   direccion_entrega?: string | null;
   fecha_prevista_entrega?: string | null;

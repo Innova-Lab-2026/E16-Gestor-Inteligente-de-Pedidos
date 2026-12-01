@@ -107,14 +107,23 @@ describe("DTO de respuesta de pedido", () => {
 describe("DTO de edición de entrega y pago", () => {
   test("permite limpiar campos opcionales y modificar los medios de pago", () => {
     const dto = updatePedidoDetailsSchema.parse({
+      cliente_id: UUID,
       direccion_entrega: null,
       hora_prevista_entrega: null,
       medios_pago: ["Mercado Pago"],
     });
 
+    assert.equal(dto.cliente_id, UUID);
     assert.equal(dto.direccion_entrega, null);
     assert.equal(dto.hora_prevista_entrega, null);
     assert.deepEqual(dto.medios_pago, ["Mercado Pago"]);
+  });
+
+  test("permite desasignar el cliente", () => {
+    assert.equal(
+      updatePedidoDetailsSchema.parse({ cliente_id: null }).cliente_id,
+      null,
+    );
   });
 
   test("rechaza un cuerpo vacío", () => {

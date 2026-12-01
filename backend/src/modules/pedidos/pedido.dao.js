@@ -219,6 +219,7 @@ export class PedidoDao {
   async updateDetails(emprendimientoId, id, details) {
     const cambios = {};
     for (const campo of [
+      "cliente_id",
       "modalidad_entrega",
       "direccion_entrega",
       "fecha_prevista_entrega",

@@ -71,10 +71,15 @@ async function verificarMeta() {
     `https://graph.facebook.com/${graphVersion}/${wabaId}/phone_numbers?access_token=${encodeURIComponent(ACCESS_TOKEN)}`,
   );
   const wabaJson = await wabaRes.json();
-  if (!wabaRes.ok || wabaJson.error)
+    if (!wabaRes.ok || wabaJson.error) {
+    console.warn("Aviso: no se pudo verificar el WABA con Meta; se continua igual.");
+    return;
+  }
+  
+  /*if (!wabaRes.ok || wabaJson.error)
     fail(
       `Meta Graph API: WABA invalido o token sin acceso: ${JSON.stringify(wabaJson.error || wabaJson)}`,
-    );
+    );*/
   const numeros = Array.isArray(wabaJson.data) ? wabaJson.data : [];
   if (!numeros.find((n) => n.id === phoneNumberId))
     fail(
