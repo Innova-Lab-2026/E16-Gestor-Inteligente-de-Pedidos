@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireSession } from "@/features/auth/guards";
 import { getDashboardResumen } from "@/app/(app)/hoy/api";
 import type { EstadoPedido } from "@/app/(app)/hoy/types";
-import WhatsappDemoModal from "@/components/WhatsappDemoModal";
 
 const ESTADOS_ORDEN: Array<{ key: EstadoPedido; label: string; color: string }> = [
   { key: "RECIBIDO", label: "Recibidos", color: "bg-slate-100 text-[#102a39]" },
@@ -76,7 +75,6 @@ export default async function DashboardPage() {
       className="space-y-4 pb-24"
       aria-labelledby="dashboard-title"
     >
-      <WhatsappDemoModal email={session.email ?? ""} />
       <div className="app-page-heading">
         <div>
           <h1

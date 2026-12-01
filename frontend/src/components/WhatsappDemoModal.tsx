@@ -1,41 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Session } from "@/features/auth/types";
 
 const DEMO_EMAIL = "prueba.emprendete@gmail.com";
 const STORAGE_KEY = "whatsapp_demo_modal_visto";
 const DISPLAY_PHONE = "+54 9 11 7741-4313";
 const COPY_PHONE = "+5491177414313";
 
-function subscribeToDemoModal() {
-  return () => {};
-}
-
-function getServerSnapshot() {
-  return false;
-}
-
-export default function WhatsappDemoModal({ email }: { email: string }) {
-  const [dismissed, setDismissed] = useState(false);
+export default function WhatsappDemoModal({
+  session,
+}: {
+  session: Session | null;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const shouldShow = useSyncExternalStore(
-    subscribeToDemoModal,
-    useCallback(
-      () =>
-        email === DEMO_EMAIL && sessionStorage.getItem(STORAGE_KEY) === null,
-      [email],
-    ),
-    getServerSnapshot,
-  );
+
+  useEffect(() => {
+    const email = session?.email;
+    if (
+      !email ||
+      email.trim().toLowerCase() !== DEMO_EMAIL ||
+      sessionStorage.getItem(STORAGE_KEY) !== null
+    ) {
+      return;
+    }
+
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setIsOpen(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session]);
 
   useEffect(
     () => () => {
@@ -46,7 +47,7 @@ export default function WhatsappDemoModal({ email }: { email: string }) {
 
   function closeModal() {
     sessionStorage.setItem(STORAGE_KEY, "true");
-    setDismissed(true);
+    setIsOpen(false);
   }
 
   async function copyNumber() {
@@ -64,7 +65,7 @@ export default function WhatsappDemoModal({ email }: { email: string }) {
     }
   }
 
-  if (!shouldShow || dismissed) return null;
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#102a39]/60 p-4">
