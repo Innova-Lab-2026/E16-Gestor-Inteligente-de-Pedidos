@@ -123,6 +123,7 @@ const buildApp = () => {
 let server;
 let baseUrl;
 let ctx;
+const appSecretAnterior = integrations.whatsapp.appSecret;
 
 const telegramPayload = (messageId, text) => ({
   update_id: 1,
@@ -168,6 +169,7 @@ const whatsappStatusPayload = {
 };
 
 before(async () => {
+  integrations.whatsapp.appSecret = "secreto-app-de-prueba";
   ctx = buildApp();
   await new Promise((resolve) => {
     server = ctx.app.listen(0, resolve);
@@ -175,7 +177,10 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(() => server?.close());
+after(() => {
+  server?.close();
+  integrations.whatsapp.appSecret = appSecretAnterior;
+});
 
 const post = async (path, body, opts = {}) => {
   const rawBody = JSON.stringify(body);
@@ -231,9 +236,18 @@ describe("Flujo webhook HTTP", () => {
   });
 
   test("responde 200 con el challenge cuando la verificacion de Meta es exitosa", async () => {
-    const res = await fetch(`${baseUrl}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=mi_token_secreto_123&hub.challenge=CHALLENGE_123`);
-    assert.equal(res.status, 200);
-    assert.equal(await res.text(), "CHALLENGE_123");
+    const verifyTokenAnterior = integrations.whatsapp.verifyToken;
+    integrations.whatsapp.verifyToken = "token-de-prueba";
+
+    try {
+      const res = await fetch(
+        `${baseUrl}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=token-de-prueba&hub.challenge=CHALLENGE_123`,
+      );
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), "CHALLENGE_123");
+    } finally {
+      integrations.whatsapp.verifyToken = verifyTokenAnterior;
+    }
   });
 
   test("acepta un mensaje de WhatsApp y crea el pedido", async () => {

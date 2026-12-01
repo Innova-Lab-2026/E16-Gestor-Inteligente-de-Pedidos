@@ -24,6 +24,7 @@ const DAOS_WEBHOOK = [
   "src/modules/stock/movimiento-stock.dao.js",
   "src/modules/stock/stock.dao.js",
   "src/modules/variantes/variante.dao.js",
+  "src/modules/whatsapp-conexion/whatsapp-conexion.dao.js",
 ];
 
 const DAOS_IDENTIDAD = [

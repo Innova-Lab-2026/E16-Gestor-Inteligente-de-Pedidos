@@ -137,7 +137,14 @@ describe("DTO de estado de pedido", () => {
   });
 
   test("rechaza un estado inexistente", () => {
-    assert.throws(() => changeOrderStatusSchema.parse({ estado: "VOLANDO" }), /inválido/);
+    assert.throws(
+      () => changeOrderStatusSchema.parse({ estado: "VOLANDO" }),
+      (error) =>
+        error.issues?.some(
+          (issue) =>
+            issue.code === "invalid_enum_value" && issue.path[0] === "estado",
+        ) ?? false,
+    );
   });
 });
 
@@ -179,7 +186,10 @@ describe("DTO de producto", () => {
   test("exige precio mayor a cero", () => {
     assert.throws(
       () => createProductoSchema.parse({ nombre: "X", precio: 0 }),
-      /mayor a 0/
+      (error) =>
+        error.issues?.some(
+          (issue) => issue.code === "too_small" && issue.path[0] === "precio",
+        ) ?? false,
     );
   });
 

@@ -5,6 +5,7 @@ import {
   WhatsAppConexionService,
   ESTADO_CONEXION,
 } from "../../src/modules/whatsapp-conexion/whatsapp-conexion.service.js";
+import { integrations } from "../../src/config/integrations.js";
 
 class FakeDao {
   constructor() {
@@ -117,21 +118,33 @@ describe("WhatsAppConexionService", () => {
       const dao = new FakeDao();
       const svc = new WhatsAppConexionService({ dao });
 
-      const resultado = await svc.iniciarConexion({
-        emprendimientoId: EMP_A,
-        usuarioId: USUARIO,
-        nombreCanal: "Mi WhatsApp",
-      });
+      const configAnterior = {
+        appId: integrations.whatsapp.appId,
+        configId: integrations.whatsapp.configId,
+      };
+      integrations.whatsapp.appId = "test-app-id";
+      integrations.whatsapp.configId = "test-config-id";
 
-      assert.ok(resultado.connectionUrl);
-      assert.equal(resultado.estado, "pendiente");
-      assert.ok(resultado.state);
+      try {
+        const resultado = await svc.iniciarConexion({
+          emprendimientoId: EMP_A,
+          usuarioId: USUARIO,
+          nombreCanal: "Mi WhatsApp",
+        });
 
-      const stateDecoded = JSON.parse(
-        Buffer.from(resultado.state, "base64url").toString("utf8")
-      );
-      assert.equal(stateDecoded.u, USUARIO);
-      assert.equal(stateDecoded.e, EMP_A);
+        assert.ok(resultado.connectionUrl);
+        assert.equal(resultado.estado, "pendiente");
+        assert.ok(resultado.state);
+
+        const stateDecoded = JSON.parse(
+          Buffer.from(resultado.state, "base64url").toString("utf8")
+        );
+        assert.equal(stateDecoded.u, USUARIO);
+        assert.equal(stateDecoded.e, EMP_A);
+      } finally {
+        integrations.whatsapp.appId = configAnterior.appId;
+        integrations.whatsapp.configId = configAnterior.configId;
+      }
     });
   });
 

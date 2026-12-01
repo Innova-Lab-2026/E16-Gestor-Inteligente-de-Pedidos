@@ -91,7 +91,11 @@ describe("DTO de cambio de estado con EN_VIAJE", () => {
   test("rechaza un estado inventado", () => {
     assert.throws(
       () => changeOrderStatusSchema.parse({ estado: "EN_ORBITA" }),
-      /inválido/
+      (error) =>
+        error.issues?.some(
+          (issue) =>
+            issue.code === "invalid_enum_value" && issue.path[0] === "estado",
+        ) ?? false,
     );
   });
 });
