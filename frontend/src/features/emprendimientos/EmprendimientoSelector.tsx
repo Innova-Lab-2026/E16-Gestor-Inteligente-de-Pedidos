@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { logout } from "@/features/auth/actions";
+import LogoutForm from "@/components/auth/LogoutForm";
 import { useEmprendimiento } from "./EmprendimientoProvider";
 
 export default function EmprendimientoSelector() {
@@ -121,7 +121,7 @@ export default function EmprendimientoSelector() {
                 Próximamente
               </span>
             </button>
-            <form action={logout}>
+            <LogoutForm>
               <button
                 type="submit"
                 role="menuitem"
@@ -129,7 +129,7 @@ export default function EmprendimientoSelector() {
               >
                 Cerrar sesión
               </button>
-            </form>
+            </LogoutForm>
           </div>
           {error && (
             <p role="alert" className="px-3 pb-2 text-xs text-red-600">

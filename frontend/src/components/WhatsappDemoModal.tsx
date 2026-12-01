@@ -74,7 +74,7 @@ export default function WhatsappDemoModal({
         aria-modal="true"
         aria-labelledby="whatsapp-demo-title"
         aria-describedby="whatsapp-demo-description"
-        className="relative w-full max-w-[430px] rounded-3xl border border-[#e2e8f0] bg-white p-6 text-[#102a39] shadow-2xl sm:p-8"
+        className="relative max-h-[calc(100dvh-2rem)] w-full max-w-[430px] overflow-y-auto rounded-3xl border border-[#e2e8f0] bg-white p-6 text-[#102a39] shadow-2xl sm:p-8"
       >
         <button
           type="button"
@@ -113,6 +113,19 @@ export default function WhatsappDemoModal({
           de prueba del comercio y mirá cómo el pedido ingresa automáticamente
           en esta pantalla.
         </p>
+
+        <div className="mt-4 rounded-2xl bg-[#f8fafc] p-3">
+          <p className="text-xs font-bold text-[#102a39]">
+            Ejemplo de pedido con variante
+          </p>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-5 text-[#586574]">
+{`PEDIDO
+Items:
+- Producto: Red Velvet | Variante: Sabor: Frutilla | Cantidad: 1
+Entrega: Retiro
+Nombre: Ana`}
+          </pre>
+        </div>
 
         <div className="mt-6 rounded-2xl border border-[#e2e8f0] bg-[#f8fafc] p-4 text-center">
           <p className="text-xs font-semibold text-[#586574]">

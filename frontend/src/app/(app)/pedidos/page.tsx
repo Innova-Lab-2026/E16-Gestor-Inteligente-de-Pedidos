@@ -1,7 +1,5 @@
 import { getPedidos } from "@/features/pedidos/api";
 import PedidosList from "@/features/pedidos/components/PedidosList";
-import { requireSession } from "@/features/auth/guards";
-import WhatsappDemoModal from "@/components/WhatsappDemoModal";
 import type {
   EstadoCobro,
   EstadoOperativoPedido,
@@ -46,7 +44,6 @@ export default async function PedidosPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const session = await requireSession();
   const params = await searchParams;
   const rawTab = firstParam(params.tab);
   const tab: TabPedidos =
@@ -93,7 +90,6 @@ export default async function PedidosPage({
 
   return (
     <section className="space-y-4 pt-2">
-      <WhatsappDemoModal session={session} />
       <div className="app-page-heading">
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
           Pedidos

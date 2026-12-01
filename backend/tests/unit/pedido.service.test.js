@@ -308,10 +308,11 @@ describe("PedidoService - creacion desde canal", () => {
   });
 
   test("el validador conserva la variante resuelta para createFromChannel", async () => {
+    const varianteSabor = { ...varianteM, nombre: "Frutilla" };
     const varianteService = new VarianteService({
       varianteDao: {
         async listByProducto() {
-          return [varianteM];
+          return [varianteSabor];
         },
       },
     });
@@ -330,7 +331,7 @@ describe("PedidoService - creacion desde canal", () => {
         {
           cantidadTexto: "1",
           productoTexto: productoConVariantes.nombre,
-          varianteTexto: "M",
+          varianteTexto: "Sabor: Frutilla",
         },
       ],
     });
@@ -340,7 +341,7 @@ describe("PedidoService - creacion desde canal", () => {
 
     const { service, pedidoDao } = build({
       productos: [productoConVariantes],
-      variantes: [varianteM],
+      variantes: [varianteSabor],
     });
     await service.createFromChannel({
       emprendimientoId: EMP,

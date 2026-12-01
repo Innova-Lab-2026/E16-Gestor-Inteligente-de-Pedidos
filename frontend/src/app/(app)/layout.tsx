@@ -9,13 +9,14 @@ import { backendFetch } from "@/lib/api";
 import BottomNav from "@/components/layout/BottomNav";
 import FloatingNewOrderButton from "@/components/layout/FloatingNewOrderButton";
 import OnboardingModal from "@/components/OnboardingModal";
+import WhatsappDemoModal from "@/components/WhatsappDemoModal";
 
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const { data } = await backendFetch<Emprendimiento[]>("/emprendimientos");
   const emprendimientos = data ?? [];
   const savedId = (await cookies()).get(EMPRENDIMIENTO_COOKIE)?.value;
@@ -49,6 +50,7 @@ export default async function AppLayout({
           <FloatingNewOrderButton />
           <BottomNav />
           <OnboardingModal />
+          <WhatsappDemoModal session={session} />
         </div>
       </div>
     </EmprendimientoProvider>

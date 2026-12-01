@@ -67,11 +67,17 @@ export class VarianteService {
     }
 
     // Normalizar expresiones equivalentes: "talle M" -> "m", "M" -> "m"
-    const textoNorm = norm(textoVariante).replace(/^(talle|color|sabor)\s+/i, "");
+    const textoNorm = norm(textoVariante).replace(
+      /^(talle|color|sabor)(?:\s*:\s*|\s+)/i,
+      "",
+    );
 
     const candidatas = await this.varianteDao.listByProducto(producto.id);
     const matches = candidatas.filter((v) => {
-      const vNorm = norm(v.nombre).replace(/^(talle|color|sabor)\s+/i, "");
+      const vNorm = norm(v.nombre).replace(
+        /^(talle|color|sabor)(?:\s*:\s*|\s+)/i,
+        "",
+      );
       return vNorm === textoNorm;
     });
 
