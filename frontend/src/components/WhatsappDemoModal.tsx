@@ -109,7 +109,7 @@ export default function WhatsappDemoModal({
           id="whatsapp-demo-description"
           className="mt-3 text-sm leading-6 text-[#586574]"
         >
-          Probá el flujo real: enviá <em>“Hola”</em> desde tu celular al número
+          Probá el flujo real: enviá <em>“Quiero hacer un pedido”</em> desde tu celular al número
           de prueba del comercio y mirá cómo el pedido ingresa automáticamente
           en esta pantalla.
         </p>
