@@ -267,6 +267,47 @@ describe("PedidoService - creacion manual", () => {
 });
 
 describe("PedidoService - creacion desde canal", () => {
+  test("asigna la fecha actual de Buenos Aires si no viene informada", async (t) => {
+    t.mock.timers.enable({
+      apis: ["Date"],
+      now: new Date("2026-03-04T02:30:00.000Z"),
+    });
+    const { service, pedidoDao } = build();
+
+    for (const fecha of [undefined, null, "", "   "]) {
+      await service.createFromChannel({
+        emprendimientoId: EMP,
+        canalId: CANAL,
+        dto: {
+          ...dtoBase,
+          fecha_prevista_entrega: fecha,
+          items: [{ producto_id: PROD, cantidad: 1 }],
+        },
+      });
+    }
+
+    assert.deepEqual(
+      pedidoDao.pedidos.map((pedido) => pedido.fecha_prevista_entrega),
+      ["2026-03-03", "2026-03-03", "2026-03-03", "2026-03-03"],
+    );
+  });
+
+  test("respeta una fecha prevista explícita", async () => {
+    const { service, pedidoDao } = build();
+
+    await service.createFromChannel({
+      emprendimientoId: EMP,
+      canalId: CANAL,
+      dto: {
+        ...dtoBase,
+        fecha_prevista_entrega: "2026-03-01",
+        items: [{ producto_id: PROD, cantidad: 1 }],
+      },
+    });
+
+    assert.equal(pedidoDao.pedidos[0].fecha_prevista_entrega, "2026-03-01");
+  });
+
   test("crea el pedido de canal con variante_id nulo", async () => {
     const { service, pedidoDao } = build();
 

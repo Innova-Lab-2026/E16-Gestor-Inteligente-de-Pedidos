@@ -9,6 +9,19 @@ import { ClienteService } from "../clientes/cliente.service.js";
 import { StockService } from "../stock/stock.service.js";
 import { toPedidoResponse } from "./dtos/order-response.dto.js";
 
+function fechaActualArgentina() {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const valores = Object.fromEntries(
+    partes.map(({ type, value }) => [type, value])
+  );
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
 /**
  * Núcleo del dominio de pedidos.
  *
@@ -169,11 +182,17 @@ export class PedidoService {
    * @param {{ emprendimientoId: string, canalId: string, dto: object }} params
    */
   async createFromChannel({ emprendimientoId, canalId, dto }) {
+    const fechaPrevista =
+      typeof dto.fecha_prevista_entrega === "string" &&
+      dto.fecha_prevista_entrega.trim()
+        ? dto.fecha_prevista_entrega
+        : fechaActualArgentina();
+
     return this.#crear({
       emprendimientoId,
       origen: ORIGIN.CANAL,
       canalId,
-      dto,
+      dto: { ...dto, fecha_prevista_entrega: fechaPrevista },
     });
   }
 
