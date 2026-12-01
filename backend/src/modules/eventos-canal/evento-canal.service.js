@@ -230,8 +230,8 @@ export class EventoCanalService {
             emprendimientoId: canal.emprendimiento_id,
             canalId: canal.id,
             dto: {
-              clienteId,
-              requiereRevision: false,
+              cliente_id: clienteId,
+              requiere_revision: false,
               items: validacion.dataNormalizada.items.map((it) => ({
                 producto_id: it.producto_id,
                 variante_id: it.variante_id,
@@ -239,7 +239,7 @@ export class EventoCanalService {
               })),
               reservarStock: false,
               estado_cobro: "PENDIENTE",
-              modalidadEntrega: validacion.dataNormalizada.modalidadEntrega,
+              modalidad_entrega: validacion.dataNormalizada.modalidadEntrega,
               observaciones: validacion.dataNormalizada.observaciones,
             },
           });
@@ -331,8 +331,8 @@ export class EventoCanalService {
       // No asignar variante sustituta. Si falta cantidad, no crear item inválido.
       if (cantidad !== null) {
         items.push({
-          productoId: producto.id,
-          varianteId: resolved.variante?.id ?? null,
+          producto_id: producto.id,
+          variante_id: resolved.variante?.id ?? null,
           cantidad,
         });
       } else {
@@ -374,9 +374,9 @@ export class EventoCanalService {
       emprendimientoId,
       canalId: canal.id,
       dto: {
-        clienteId,
-        requiereRevision,
-        motivoRevision: motivos.join("; "),
+        cliente_id: clienteId,
+        requiere_revision: requiereRevision,
+        motivo_revision: motivos.join("; "),
         items,
         reservarStock: false,
         observaciones: evento.text?.slice(0, 2000) ?? null,

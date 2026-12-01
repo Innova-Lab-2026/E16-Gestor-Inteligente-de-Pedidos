@@ -111,7 +111,7 @@ export default function WhatsappDemoModal({
         >
           Probá el flujo real: enviá <em>“Quiero hacer un pedido”</em> desde tu celular al número
           de prueba del comercio y mirá cómo el pedido ingresa automáticamente
-          en esta pantalla.
+          en "Pedidos".
         </p>
 
         <div className="mt-4 rounded-2xl bg-[#f8fafc] p-3">
