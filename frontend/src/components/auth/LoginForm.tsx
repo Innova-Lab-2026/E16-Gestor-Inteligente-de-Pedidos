@@ -28,7 +28,19 @@ export default function LoginForm() {
         className={styles.credentials}
         noValidate
         onSubmit={(event) => {
-          if (!validateEmail(event.currentTarget)) event.preventDefault();
+          if (!validateEmail(event.currentTarget)) {
+            event.preventDefault();
+            return;
+          }
+
+          try {
+            sessionStorage.removeItem("whatsapp_demo_modal_visto");
+          } catch (error) {
+            console.error(
+              "[LoginForm] No se pudo limpiar el estado de la demo:",
+              error,
+            );
+          }
         }}
       >
         <div className={`${styles.field} ${emailInvalid ? styles.fieldInvalid : ""}`}>

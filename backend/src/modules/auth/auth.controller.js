@@ -46,6 +46,7 @@ export class AuthController {
 
     const response = {
       userId: user.id,
+      email: user.email,
       nombre: user.nombre || user.email,
       role: user.user_metadata?.role === "admin" ? "admin" : "cliente",
     };
