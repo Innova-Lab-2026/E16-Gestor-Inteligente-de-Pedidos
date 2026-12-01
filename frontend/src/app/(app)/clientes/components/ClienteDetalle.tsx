@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { editarClienteAction } from "../actions";
 import type { Cliente, CondicionCliente } from "../types";
+import { useToast } from "@/components/ToastContext";
 
 export default function ClienteDetalle({ cliente }: { cliente: Cliente }) {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
 
   const [nombre, setNombre] = useState(cliente.nombre);
   const [apellido, setApellido] = useState(cliente.apellido ?? "");
@@ -35,8 +35,6 @@ export default function ClienteDetalle({ cliente }: { cliente: Cliente }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setOkMsg(null);
     setLoading(true);
 
     const res = await editarClienteAction(cliente.id, {
@@ -53,11 +51,11 @@ export default function ClienteDetalle({ cliente }: { cliente: Cliente }) {
 
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
 
-    setOkMsg("Datos del cliente actualizados.");
+    toast.success("Datos del cliente actualizados");
     router.refresh();
   }
 
@@ -72,17 +70,6 @@ export default function ClienteDetalle({ cliente }: { cliente: Cliente }) {
         >
           Escribir por WhatsApp ({cliente.telefono})
         </a>
-      )}
-
-      {error && (
-        <p className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-600">
-          {error}
-        </p>
-      )}
-      {okMsg && (
-        <p className="rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
-          {okMsg}
-        </p>
       )}
 
       <form

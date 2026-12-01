@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { crearClienteAction } from "../actions";
 import type { CondicionCliente } from "../types";
+import { useToast } from "@/components/ToastContext";
 
 export default function NuevoClientePage() {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [nombre, setNombre] = useState("");
   const [apellido, setApellido] = useState("");
@@ -23,7 +24,6 @@ export default function NuevoClientePage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
 
     const res = await crearClienteAction({
@@ -40,10 +40,11 @@ export default function NuevoClientePage() {
 
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
 
+    toast.success("Cliente agregado");
     router.push("/clientes");
   }
 
@@ -176,8 +177,6 @@ export default function NuevoClientePage() {
             className="w-full rounded-2xl border-2 border-[#102a39] p-3 text-sm focus:outline-none"
           />
         </label>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
 
         <button
           type="submit"

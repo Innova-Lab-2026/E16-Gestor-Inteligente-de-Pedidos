@@ -8,6 +8,7 @@ import type { Cliente } from "@/features/clientes/types";
 import { crearClienteAction } from "@/features/clientes/actions";
 import { crearPedidoManualAction } from "../actions";
 import type { EstadoCobro, ModalidadEntrega } from "../types";
+import { useToast } from "@/components/ToastContext";
 
 export type ProductoConVariantes = Producto & {
   variantes?: Variante[];
@@ -49,6 +50,7 @@ export default function NuevoPedidoForm({
   clientes: Cliente[];
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +155,7 @@ export default function NuevoPedidoForm({
         direccion: clienteDireccion.trim() || undefined,
       });
       if (cliRes.error || !cliRes.data) {
-        setError(cliRes.error ?? "No se pudo registrar el cliente.");
+        toast.error(cliRes.error ?? "No se pudo registrar el cliente.");
         setLoading(false);
         return;
       }
@@ -178,11 +180,12 @@ export default function NuevoPedidoForm({
     });
 
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       setLoading(false);
       return;
     }
 
+    toast.success("Pedido cargado correctamente");
     router.push("/pedidos");
   }
 

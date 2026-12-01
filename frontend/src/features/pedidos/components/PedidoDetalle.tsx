@@ -6,6 +6,7 @@ import CondicionBadge from "@/features/clientes/CondicionBadge";
 import { crearClienteAction } from "@/features/clientes/actions";
 import type { Cliente } from "@/features/clientes/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastContext";
 import {
   actualizarDetallesPedidoAction,
   cambiarCobroPedidoAction,
@@ -57,6 +58,7 @@ export default function PedidoDetalle({
   clientesError?: string;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,8 +107,11 @@ export default function PedidoDetalle({
     const res = await cambiarEstadoPedidoAction(pedido.id, nuevoEstado);
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
+    }
+    if (nuevoEstado !== "CANCELADO") {
+      toast.success("Estado del pedido actualizado");
     }
     router.refresh();
   }
@@ -118,9 +123,10 @@ export default function PedidoDetalle({
     const res = await cambiarCobroPedidoAction(pedido.id, nuevoCobro);
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
+    toast.success("Pedido actualizado");
     router.refresh();
   }
 
@@ -130,9 +136,10 @@ export default function PedidoDetalle({
     const res = await resolverRevisionPedidoAction(pedido.id, false);
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
+    toast.success("Pedido actualizado");
     router.refresh();
   }
 
@@ -159,7 +166,7 @@ export default function PedidoDetalle({
           : {}),
       });
       if (clienteRes.error || !clienteRes.data) {
-        setError(clienteRes.error ?? "No se pudo registrar el cliente.");
+        toast.error(clienteRes.error ?? "No se pudo registrar el cliente.");
         setLoading(false);
         return;
       }
@@ -180,13 +187,14 @@ export default function PedidoDetalle({
     });
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       if (clienteCreado) router.refresh();
       return;
     }
     setClienteId(clienteIdActualizado ?? "");
     setModoCliente("existente");
     setEditandoDetalles(false);
+    toast.success("Pedido actualizado");
     router.refresh();
   }
 

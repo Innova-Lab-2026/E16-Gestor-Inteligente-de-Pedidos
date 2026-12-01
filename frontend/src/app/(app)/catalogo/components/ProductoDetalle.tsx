@@ -10,9 +10,11 @@ import {
   editarVarianteAction,
 } from "../actions";
 import type { Producto, TipoMovimientoStock, Variante } from "../types";
+import { useToast } from "@/components/ToastContext";
 
 export default function ProductoDetalle({ producto }: { producto: Producto }) {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [confirmarAjuste, setConfirmarAjuste] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,10 +65,14 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
 
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
-    setOkMsg("Producto actualizado.");
+    toast.success(
+      producto.activo && !activo
+        ? "Producto eliminado"
+        : "Catálogo actualizado",
+    );
     router.refresh();
   }
 
@@ -112,7 +118,7 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
 
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
     setCantidadMov("");
@@ -130,9 +136,10 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
     });
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
+    toast.success(v.activo ? "Producto eliminado" : "Catálogo actualizado");
     router.refresh();
   }
 
@@ -151,13 +158,13 @@ export default function ProductoDetalle({ producto }: { producto: Producto }) {
 
     setLoading(false);
     if (res.error) {
-      setError(res.error);
+      toast.error(res.error);
       return;
     }
     setNuevaVarNombre("");
     setNuevaVarStock("");
     setNuevaVarMinimo("");
-    setOkMsg("Variante agregada.");
+    toast.success("Catálogo actualizado");
     router.refresh();
   }
 

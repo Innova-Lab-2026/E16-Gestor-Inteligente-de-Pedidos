@@ -8,6 +8,7 @@ import {
   agregarVarianteAction,
   crearProductoAction,
 } from "@/app/(app)/catalogo/actions";
+import { useToast } from "@/components/ToastContext";
 
 type VarianteDraft = {
   nombre: string;
@@ -26,8 +27,8 @@ type TipoVariante = (typeof TIPOS_VARIANTE)[number]["value"];
 
 export default function NuevoProductoPage() {
   const router = useRouter();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [fotoUrl, setFotoUrl] = useState("");
   const [nombre, setNombre] = useState("");
@@ -71,7 +72,6 @@ export default function NuevoProductoPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
 
     const res = await crearProductoAction({
@@ -88,7 +88,7 @@ export default function NuevoProductoPage() {
     });
 
     if (res.error || !res.data) {
-      setError(res.error ?? "No se pudo guardar el producto.");
+      toast.error(res.error ?? "No se pudo guardar el producto.");
       setLoading(false);
       return;
     }
@@ -103,13 +103,14 @@ export default function NuevoProductoPage() {
           atributos: v.atributos,
         });
         if (varRes.error) {
-          setError(`Producto creado, pero falló una variante: ${varRes.error}`);
+          toast.error(`Producto creado, pero falló una variante: ${varRes.error}`);
           setLoading(false);
           return;
         }
       }
     }
 
+    toast.success("Producto agregado al catálogo");
     router.push("/catalogo");
   }
 
@@ -339,8 +340,6 @@ export default function NuevoProductoPage() {
             )}
           </div>
         )}
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
 
         <button
           type="submit"
