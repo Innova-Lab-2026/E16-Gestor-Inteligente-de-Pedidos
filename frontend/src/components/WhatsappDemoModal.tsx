@@ -122,7 +122,8 @@ export default function WhatsappDemoModal({
 {`PEDIDO
 Items:
 - Producto: Red Velvet | Variante: Sabor: Frosting Clásico de vainilla | Cantidad: 1
-Entrega: Retiro
+Entrega: Envío
+Dirección: Calle Falsa 444
 Nombre: Ana`}
           </pre>
         </div>
