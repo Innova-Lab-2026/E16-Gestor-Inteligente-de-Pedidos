@@ -121,7 +121,7 @@ export default function WhatsappDemoModal({
           <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-5 text-[#586574]">
 {`PEDIDO
 Items:
-- Producto: Red Velvet | Variante: Sabor: Frutilla | Cantidad: 1
+- Producto: Red Velvet | Variante: Sabor: Frosting Clásico de vainilla | Cantidad: 1
 Entrega: Retiro
 Nombre: Ana`}
           </pre>
