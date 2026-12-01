@@ -101,14 +101,20 @@ export class CanalDao {
 
     const { data, error } = await this.#client()
       .from("canales")
-      .select("*")
+      .select("*, emprendimientos(modalidades_entrega)")
       .eq("tipo", tipo)
       .eq("identificador_externo", identificadorExterno)
       .eq("activo", true)
       .maybeSingle();
 
     if (error) throw error;
-    return data;
+    if (!data) return null;
+
+    const { emprendimientos, ...canal } = data;
+    return {
+      ...canal,
+      modalidades_entrega: emprendimientos?.modalidades_entrega ?? [],
+    };
   }
 
   async update(emprendimientoId, id, cambios) {

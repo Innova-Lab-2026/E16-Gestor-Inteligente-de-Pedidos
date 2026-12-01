@@ -10,7 +10,7 @@ export class OrderTemplateParser {
     const data = { items: [], entrega: null, direccion: null, nombre: null, telefono: null, observaciones: null };
     const itemLines = [];
     const seenGeneral = new Set();
-    const known = new Set(["producto","variante","cantidad","entrega","direccion","nombre","telefono","observaciones","items"]);
+    const known = new Set(["producto","variante","cantidad","entrega","modalidad","direccion","nombre","telefono","observaciones","items"]);
 
     function nk(k){ return String(k||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
 
@@ -19,7 +19,7 @@ export class OrderTemplateParser {
       if (line.startsWith("-")){ itemLines.push(line.slice(1).trim()); continue; }
       const m=line.match(/^([^:]+):\s*(.*)$/);
       if(!m){ errors.push(`Línea malformada: "${line}"`); continue; }
-      const key=nk(m[1]); const value=m[2].trim();
+      const field=nk(m[1]); const key=field==="modalidad" ? "entrega" : field; const value=m[2].trim();
       if (key==="items") continue;
       if (!known.has(key)){ errors.push(`Línea no reconocida: "${line}"`); continue; }
 
@@ -65,8 +65,31 @@ export class OrderTemplateParser {
       if(parsed.length) data.items=parsed;
     }
 
-    if (!data.nombre || !data.nombre.trim()) errors.push("Falta el campo Nombre de cliente");
-    if (data.items.length === 0) errors.push("El pedido no contiene productos.");
+    if (!data.nombre || !data.nombre.trim()) {
+      errors.push('Falta el campo obligatorio "Nombre".');
+    }
+    if (data.items.length === 0) {
+      errors.push("Falta al menos un ítem con Producto y Cantidad válidos.");
+    } else {
+      data.items.forEach((item, index) => {
+        const numeroItem = index + 1;
+        if (!item.productoTexto?.trim()) {
+          errors.push(`Ítem ${numeroItem}: falta el nombre del producto.`);
+        }
+        const cantidad = Number(item.cantidadTexto);
+        if (!Number.isInteger(cantidad) || cantidad <= 0) {
+          errors.push(
+            `Ítem ${numeroItem}: cantidad inválida (debe ser entero mayor a 0).`,
+          );
+        }
+      });
+    }
+    if (
+      nk(data.entrega) === "envio" &&
+      (!data.direccion || !data.direccion.trim())
+    ) {
+      errors.push("Falta el campo Dirección para entrega por envío.");
+    }
 
     const ok=errors.length===0;
     if(!ok) return {ok:false,errors,data};

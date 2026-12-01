@@ -18,6 +18,39 @@ export class OrderTemplateBuilder {
       "Podés agregar más ítems repitiendo la línea que empieza con '-'.",
     ].join("\n");
   }
+
+  buildValidationResponse(errors, modalidadesDisponibles) {
+    const modalidades = Array.isArray(modalidadesDisponibles)
+      ? modalidadesDisponibles
+      : ["RETIRO", "ENVIO"];
+    const modalidadEjemplo = modalidades.includes("RETIRO")
+      ? "RETIRO"
+      : modalidades.includes("ENVIO")
+        ? "ENVIO"
+        : null;
+    const ejemploEntrega =
+      modalidadEjemplo === "ENVIO"
+        ? ["Entrega: Envío", "Dirección: <calle y altura>"]
+        : modalidadEjemplo === "RETIRO"
+          ? ["Entrega: Retiro"]
+          : ["Entrega: <modalidad habilitada>"];
+    const plantilla = [
+      "PEDIDO",
+      "Items:",
+      "- Producto: <nombre del producto> | Variante: <si corresponde> | Cantidad: <número>",
+      ...ejemploEntrega,
+      "Nombre: <tu nombre>",
+    ].join("\n");
+
+    return [
+      "No pudimos registrar tu pedido:",
+      ...errors.map((error) => `- ${error}`),
+      "",
+      "Corregí los datos indicados y reenviá el pedido con este formato:",
+      "",
+      plantilla,
+    ].join("\n");
+  }
 }
 
 export default OrderTemplateBuilder;

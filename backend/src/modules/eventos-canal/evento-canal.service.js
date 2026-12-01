@@ -179,7 +179,17 @@ export class EventoCanalService {
           };
 
           if (!parsed.ok) {
-            await enviar(`Hay errores en tu plantilla:\n- ${parsed.errors.join("\n- ")}`);
+            const deliveryErrors =
+              this.orderTemplateValidator.validateDelivery(
+                parsed.data,
+                canal.modalidades_entrega
+              ).errores;
+            await enviar(
+              this.orderTemplateBuilder.buildValidationResponse(
+                [...new Set([...parsed.errors, ...deliveryErrors])],
+                canal.modalidades_entrega
+              )
+            );
             const actualizado = await this.eventoCanalDao.actualizarEstado(
               registrado.id,
               PROCESSING_STATUS.PROCESADO,
@@ -190,11 +200,15 @@ export class EventoCanalService {
           const validacion = await this.orderTemplateValidator.validate(
             canal.emprendimiento_id,
             parsed.data,
+            canal.modalidades_entrega,
           );
 
           if (!validacion.valido) {
             await enviar(
-              `Hay errores en tu plantilla:\n- ${validacion.errores.join("\n- ")}`,
+              this.orderTemplateBuilder.buildValidationResponse(
+                validacion.errores,
+                canal.modalidades_entrega
+              )
             );
             const actualizado = await this.eventoCanalDao.actualizarEstado(
               registrado.id,
@@ -240,6 +254,7 @@ export class EventoCanalService {
               reservarStock: false,
               estado_cobro: "PENDIENTE",
               modalidad_entrega: validacion.dataNormalizada.modalidadEntrega,
+              direccion_entrega: validacion.dataNormalizada.direccion,
               observaciones: validacion.dataNormalizada.observaciones,
             },
           });
