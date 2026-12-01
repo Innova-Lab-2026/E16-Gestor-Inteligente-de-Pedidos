@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import { PedidoService } from "../../src/modules/pedidos/pedido.service.js";
 import { StockService } from "../../src/modules/stock/stock.service.js";
+import { VarianteService } from "../../src/modules/variantes/variante.service.js";
+import { OrderTemplateValidator } from "../../src/modules/whatsapp-pedidos/order-template-validator.js";
 import { ORDER_STATUS } from "../../src/constants/order-status.enum.js";
 import { PAYMENT_STATUS } from "../../src/constants/payment-status.enum.js";
 import {
@@ -265,8 +267,8 @@ describe("PedidoService - creacion manual", () => {
 });
 
 describe("PedidoService - creacion desde canal", () => {
-  test("crea el pedido con origen CANAL y el canal resuelto", async () => {
-    const { service } = build();
+  test("crea el pedido de canal con variante_id nulo", async () => {
+    const { service, pedidoDao } = build();
 
     const pedido = await service.createFromChannel({
       emprendimientoId: EMP,
@@ -274,13 +276,83 @@ describe("PedidoService - creacion desde canal", () => {
       dto: {
         ...dtoBase,
         requiere_revision: false,
-        items: [{ producto_id: PROD, cantidad: 1 }],
+        items: [{ producto_id: PROD, variante_id: null, cantidad: 1 }],
       },
     });
 
     assert.equal(pedido.origen_tipo, "CANAL");
     assert.equal(pedido.canal_id, CANAL);
     assert.equal(pedido.requiere_revision, false);
+    assert.equal(pedidoDao.items[0].variante_id, null);
+  });
+
+  test("crea el pedido de canal con una variante válida", async () => {
+    const { service, pedidoDao } = build({
+      productos: [productoConVariantes],
+      variantes: [varianteM],
+    });
+
+    await service.createFromChannel({
+      emprendimientoId: EMP,
+      canalId: CANAL,
+      dto: {
+        ...dtoBase,
+        requiere_revision: false,
+        items: [
+          { producto_id: PROD, variante_id: VAR_M, cantidad: 1 },
+        ],
+      },
+    });
+
+    assert.equal(pedidoDao.items[0].variante_id, VAR_M);
+  });
+
+  test("el validador conserva la variante resuelta para createFromChannel", async () => {
+    const varianteService = new VarianteService({
+      varianteDao: {
+        async listByProducto() {
+          return [varianteM];
+        },
+      },
+    });
+    const validator = new OrderTemplateValidator({
+      productoService: {
+        async resolveFromChannel() {
+          return { estado: "resuelto", producto: productoConVariantes };
+        },
+      },
+      varianteService,
+    });
+    const validation = await validator.validate(EMP, {
+      entrega: "Retiro",
+      nombre: "Ana",
+      items: [
+        {
+          cantidadTexto: "1",
+          productoTexto: productoConVariantes.nombre,
+          varianteTexto: "M",
+        },
+      ],
+    });
+
+    assert.equal(validation.valido, true);
+    assert.equal(validation.dataNormalizada.items[0].variante_id, VAR_M);
+
+    const { service, pedidoDao } = build({
+      productos: [productoConVariantes],
+      variantes: [varianteM],
+    });
+    await service.createFromChannel({
+      emprendimientoId: EMP,
+      canalId: CANAL,
+      dto: {
+        ...dtoBase,
+        requiere_revision: false,
+        items: validation.dataNormalizada.items,
+      },
+    });
+
+    assert.equal(pedidoDao.items[0].variante_id, VAR_M);
   });
 
   test("rechaza un pedido de canal sin canal_id", async () => {

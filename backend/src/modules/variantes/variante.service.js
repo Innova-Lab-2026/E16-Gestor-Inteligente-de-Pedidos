@@ -44,7 +44,7 @@ export class VarianteService {
 
   /**
    * Resuelve la variante de un item de canal (talle, color, tamaño).
-   * @returns {Promise<{ variante: object|null, requiereRevision: boolean, motivo?: string }>}
+   * @returns {Promise<{ variante: object|null, requiereRevision: boolean, estado: 'faltante'|'inexistente'|'ambiguo'|'resuelto', candidatos?: object[], motivo?: string }>}
    */
   async resolveFromChannel(producto, textoVariante) {
     const norm = (s) =>
@@ -59,6 +59,7 @@ export class VarianteService {
       return {
         variante: null,
         requiereRevision: Boolean(producto?.tiene_variantes),
+        estado: "faltante",
         motivo: producto?.tiene_variantes
           ? "El producto tiene variantes pero el mensaje no indica cuál"
           : undefined,
@@ -75,12 +76,18 @@ export class VarianteService {
     });
 
     if (matches.length === 1) {
-      return { variante: matches[0], requiereRevision: false };
+      return {
+        variante: matches[0],
+        requiereRevision: false,
+        estado: "resuelto",
+      };
     }
     if (matches.length > 1) {
       return {
         variante: null,
         requiereRevision: true,
+        estado: "ambiguo",
+        candidatos: matches,
         motivo: `"${textoVariante}" coincide con ${matches.length} variantes`,
       };
     }
@@ -88,6 +95,8 @@ export class VarianteService {
     return {
       variante: null,
       requiereRevision: true,
+      estado: "inexistente",
+      candidatos: [],
       motivo: `No se encontró la variante "${textoVariante}" del producto ${producto.nombre}`,
     };
   }
